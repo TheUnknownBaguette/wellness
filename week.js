@@ -108,9 +108,7 @@ const Week = (() => {
       const count = [4, 3, 2, 1].map(v => [words[v - 1], rows.filter(w => w[field] === v).length]).filter(x => x[1]);
       if (count.length) { const t = count.map(([w, n], i) => `${w} on ${i ? n : plural(n, "day")}`).join(", "); out.push({ name, text: t[0].toUpperCase() + t.slice(1) }); }
     }
-    const hurt = rows.map(w => w.injury).filter(v => v >= 2);
-    const note = hurt.length >= 2 ? `You logged ${hurt.every(v => v === 2) ? "a niggle" : "an injury"} on ${hurt.length} days. Worth mentioning to your coach.` : "";
-    return { logged: out, note };
+    return out;
   }
 
   // ---- Intervals' own fatigue check ----
@@ -170,7 +168,7 @@ const Week = (() => {
       rides: done.map(r => ({ day: dayName(day(r)), name: r.name, url: `https://intervals.icu/activities/${encodeURIComponent(r.id)}`,
         detail: join([some(r.moving_time) && length(r.moving_time), some(r.icu_average_watts) && `${Math.round(r.icu_average_watts)} W`, !off && some(r.icu_training_load) && `load ${Math.round(r.icu_training_load)}`]) })),
       recovery: { word, level, signs: parts.map((p, i) => ({ name: ["HRV", "Resting HR", "Sleep"][i], value: p.now === null ? null : show[i](p.now), missing: p.now === null ? "not synced yet" : "",
-        usual: i === 2 ? `goal ${SLEEP_GOAL}` : p.usual ? `usual ${show[i](p.usual[0])} to ${show[i](p.usual[1])}` : "learning your usual" })), ...logged(raw.wellness, first, at) },
+        usual: i === 2 ? `goal ${SLEEP_GOAL}` : p.usual ? `usual ${show[i](p.usual[0])} to ${show[i](p.usual[1])}` : "learning your usual" })), logged: logged(raw.wellness, first, at) },
       check: off ? null : check(done),
       // only from the current week: an older week's plan would read as a list of what wasn't done
       next: current && !off ? ahead(raw.events, first + 7, today) : null,

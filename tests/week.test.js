@@ -66,13 +66,12 @@ const tests = {
       workouts: [{ day: "Tue 2", name: "Sweet spot", detail: "1 h 15 min, indoors" }, { day: "Wed 3", name: "Long", detail: "2 h 30 min, outdoors" }, { day: "Sat 6", name: "Gym", detail: "" }] });
   },
   "an old week never lists what was planned"() { const v = see({ wellness: nights().map(w => ({ ...w, ctl: 40 })), events: [event("WORKOUT", d(-9), null, { name: "Skipped" }), event("WORKOUT", d(-2), null, { name: "Skipped" })] }, MON - 7); assert.ok(!JSON.stringify(v).includes("Skipped")); assert.strictEqual(v.fitness, null); assert.ok(!JSON.stringify(see({ events: [event("WORKOUT", d(-2), null, { name: "Skipped" })] })).includes("Skipped")); },
-  "what was logged, and when to mention it"() {
+  "what was logged, in words"() {
     const felt = list => see({ wellness: list.map((x, i) => ({ id: d(-i), ...x })) }).recovery;
     const r = felt([{ soreness: 3, injury: 2 }, { soreness: 3, injury: 2 }, { soreness: 1, fatigue: 4, injury: 2 }]);
     assert.deepStrictEqual(r.logged, [{ name: "Soreness", text: "High on 2 days, low on 1" }, { name: "Fatigue", text: "Extreme on 1 day" }, { name: "Injury", text: "Niggle on 3 days" }]);
-    assert.strictEqual(r.note, "You logged a niggle on 3 days. Worth mentioning to your coach.");
-    assert.strictEqual(felt([{ injury: 2 }, { injury: 1 }]).note, ""); assert.ok(felt([{ injury: 2 }, { injury: 4 }]).note.startsWith("You logged an injury on 2 days."));
-    assert.strictEqual(felt([{}, {}, {}, {}, { injury: 2 }, { injury: 2 }]).note, "");                               // last week's don't count
+    assert.deepStrictEqual(felt([{}, {}, {}, {}, { injury: 2 }, { injury: 2 }]).logged, []);                        // last week's don't count
+    assert.ok(!JSON.stringify(r).includes("coach"));                                                                  // just the facts, no advice
   },
   "the fatigue check is Intervals' own, from whichever copy has it"() {
     const go = (t, more = []) => see({ activities: [ride("a", d(-1) + "T10:59:00"), ride("b", d(-1) + "T11:00:00", { source: "OAUTH_CLIENT", submax_fatigue_test: t }), ...more] }).check;

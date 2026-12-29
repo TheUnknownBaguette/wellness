@@ -70,8 +70,7 @@ const dot = level => el("i", "dot" + (level === 0 ? " good" : level > 0 ? " ambe
 function recoveryCard(r) {
   return card("Recovery", el("p", "head", dot(r.level), r.word),
     el("div", "signs", ...r.signs.map(s => el("div", "", el("span", "dim", s.name), el("b", s.value ? "" : "none", s.value || s.missing), el("span", "dim", s.usual)))),
-    r.logged.length ? el("dl", "", ...r.logged.flatMap(l => [el("dt", "", l.name), el("dd", "", l.text)])) : null,
-    r.note ? el("p", "note", r.note) : null);
+    r.logged.length ? el("dl", "", ...r.logged.flatMap(l => [el("dt", "", l.name), el("dd", "", l.text)])) : null);
 }
 const checkCard = c => card("Fatigue check", el("p", "head", dot(c.level), c.word), el("p", "dim", `Intervals' verdict, ${c.date}`));
 function nextCard(n) {
