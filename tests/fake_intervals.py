@@ -1,23 +1,35 @@
 """Serve the page on :8765 against a made-up Intervals on :8766 (a separate port, so CORS is really used).
 
 python tests/fake_intervals.py   then open http://localhost:8765 and use the key "fake"
+python tests/fake_intervals.py live   serves the page against the real Intervals: your key, and taps really save
 Control: GET :8766/_mode/<ok|500|drop|slow|ignore>, /_log, /_data, /_reset
 """
-import base64, datetime, json, pathlib, threading, time
+import base64, datetime, json, pathlib, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json"}
 S = {}
+LIVE = "live" in sys.argv
 
 
 def reset():
     d = datetime.date.today()
+    at = lambda n, t="00:00:00": f"{d + datetime.timedelta(n)}T{t}"
+    mon = -d.weekday()
+    ride = lambda n, t, i, **k: {"id": i, "type": "Ride", "source": "GARMIN_CONNECT", "start_date_local": at(n, t), "moving_time": 5400, "elapsed_time": 5600, "name": "Made-up tempo", "icu_average_watts": 180, "icu_training_load": 75, "average_heartrate": 199, **k}
+    event = lambda c, n, m=None, **k: {"id": f"{c}{n}", "category": c, "start_date_local": at(n), "end_date_local": at(n + 1 if m is None else m), **k}
+    S["activities"] = [ride(mon - 7 * w + n, "10:00:00", f"i{w}{n}", moving_time=3600 + 900 * n) for w in range(1, 30) for n in (1, 3, 5)] + [
+        ride(mon, "10:00:00", "now1", name="Indoor Cycling", submax_fatigue_test={"type": "POWER", "status": "GREEN"}), ride(mon, "10:02:00", "now2", source="OAUTH_CLIENT", name="MyWhoosh - Made-up hills")]
+    S["events"] = [event("TARGET", mon + 7 * w, type="Ride", time_target=25200) for w in range(-9, 9)] + [event("WORKOUT", mon + 7 + n, name=f"Made-up workout {n}", moving_time=4500, indoor=n < 5) for n in (1, 2, 5)] + [
+        event("PLAN", -20, 40, name="Base: made up"), event("RACE_B", 60, name="Made-up race"), event("RACE_A", 67, name="Made-up big race (date TBC)")]
     S.update(mode="ok", log=[], data={
         str(d - datetime.timedelta(5)): {"injury": 3, "mood": 1},
         str(d - datetime.timedelta(3)): {"fatigue": 1, "soreness": 2, "stress": 3, "mood": 4, "motivation": 1, "injury": 2},
     })
+    for n in range(-300, 190):
+        S["data"].setdefault(str(d + datetime.timedelta(n)), {}).update({"ctl": 45 + (n % 40) / 8 + n / 40, **({"hrv": 80 + n % 5 * 3, "restingHR": 50 + n % 3, "sleepSecs": 26000} if n <= 0 else {})})
 
 
 class Page(BaseHTTPRequestHandler):
@@ -27,7 +39,7 @@ class Page(BaseHTTPRequestHandler):
         if not f.is_file():
             return self.send_error(404)
         body = f.read_bytes()
-        if f.suffix in (".html", ".js"):
+        if f.suffix in (".html", ".js") and not LIVE:
             body = body.replace(b"connect-src 'self' https://intervals.icu", b"connect-src 'self' http://localhost:8766").replace(b'API = "https://intervals.icu', b'API = "http://localhost:8766')
         self.send_response(200)
         self.send_header("Content-Type", TYPES.get(f.suffix, "text/plain"))
@@ -75,6 +87,10 @@ class Api(BaseHTTPRequestHandler):
         if self.blocked(): return
         q = parse_qs(p.query)
         lo, hi = q["oldest"][0], q["newest"][0]
+        what = p.path.rsplit("/", 1)[1]
+        if what != "wellness":
+            keep = q["fields"][0].split(",")
+            return self.out(200, [{k: v for k, v in r.items() if k in keep} for r in S[what] if lo <= r["start_date_local"][:10] <= hi])
         self.out(200, [{"id": d, "restingHR": 50, **v} for d, v in sorted(S["data"].items()) if lo <= d <= hi])
 
     def do_PUT(self):

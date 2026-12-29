@@ -132,6 +132,7 @@ async function sendDay(date) {
   for (const f in sent) if (q.fields[f] === sent[f]) delete q.fields[f];
   if (!Object.keys(q.fields).length && !q.carry) delete queue[date];
   store.set("queue", queue);
+  document.dispatchEvent(new Event("wellness-saved"));   // the Weekly page counts these
 }
 
 // ---- screen ----
@@ -247,7 +248,11 @@ async function open(date) {
   if (day === date) render();
 }
 
-function show(id) { for (const s of ["check", "install", "setup"]) $(s).hidden = s !== id; }
+function show(id) {
+  for (const s of ["check", "week", "install", "setup"]) $(s).hidden = s !== id;
+  $("tabs").hidden = id !== "check" && id !== "week";
+  for (const t of ["check", "week"]) if (t === id) $("tab-" + t).setAttribute("aria-current", "page"); else $("tab-" + t).removeAttribute("aria-current");
+}
 function askForKey(message) { $("key-error").textContent = message || ""; show("setup"); }
 
 $("key-form").addEventListener("submit", async e => {
@@ -262,7 +267,7 @@ $("key-form").addEventListener("submit", async e => {
     key = typed;
     store.set("key", key);
     $("key").value = "";
-    show("check");
+    go("check");
     open(day);
   } catch (err) {
     $("key-error").textContent = err.status === 401 || err.status === 403 ? "Intervals didn't accept that key. Check you copied all of it."
