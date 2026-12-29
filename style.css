@@ -1,58 +1,99 @@
+/* The look of the desktop widgets: neutral glass, Illinois blue for what you press.
+   Colors are the widgets' own (toolbox gfx.rs, DARK_GLASS and LIGHT_GLASS), a touch darker in the dark for contrast. */
 :root {
-  --bg: #eef2f1; --ink: #14201e; --soft: #566562; --track: #dde4e2; --line: #c3cecb;
-  --on: #0c6657; --on-ink: #ffffff; --carry: #b9d6cf; --bad: #a3341f;
+  --bg: #e9e8e9; --glow: #f8f7f7; --shade: #d9d8db;
+  --card: rgb(255 255 255 / .5); --edge: rgb(255 255 255 / .75); --line: rgb(0 0 0 / .11); --fill: rgb(0 0 0 / .11); --pick: rgb(255 255 255 / .75);
+  --ink: #1d1d1f; --dim: #45454b; --go: #1d58a7; --act: #123f7c; --good: #0d5730; --amber: #664300;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d1413; --ink: #e8efed; --soft: #9aaba7; --track: #1b2624; --line: #2f3e3b;
-    --on: #7fd8c3; --on-ink: #06201b; --carry: #2a4d46; --bad: #ff9c85;
+    --bg: #1c1c1e; --glow: #2e2d31; --shade: #131315;
+    --card: rgb(255 255 255 / .09); --edge: rgb(255 255 255 / .1); --line: rgb(255 255 255 / .14); --fill: rgb(255 255 255 / .12); --pick: rgb(255 255 255 / .18);
+    --ink: #fff; --dim: #d2d2d8; --act: #a6ccf8; --good: #66e09b; --amber: #ffd591;
   }
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html { height: 100%; -webkit-text-size-adjust: 100%; }
+html { height: 100%; font-size: 17px; -webkit-text-size-adjust: 100%; background: var(--bg); }
+@supports (font: -apple-system-body) { html { font: -apple-system-body; } }  /* follows the iPhone's text size */
 body {
-  min-height: 100%; background: var(--bg); color: var(--ink);
-  font: 17px/1.35 -apple-system, system-ui, "Segoe UI", sans-serif;
+  min-height: 100%; color: var(--ink);
+  font-family: -apple-system, system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif; font-size: 1rem; line-height: 1.35;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+/* Something soft for the glass to lie on. Already smooth, so nothing needs blurring while you use it. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  background: radial-gradient(90% 28% at 12% 36%, var(--glow), transparent), radial-gradient(100% 50% at 96% 78%, var(--shade), transparent), var(--bg);
 }
 
 main {
-  max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
-  display: flex; flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 10px);
+  max-width: 460px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 6px) 14px calc(env(safe-area-inset-bottom) + 12px);
 }
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 2px; }
-.date { position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.date svg { color: var(--soft); }
-.date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 2px; }
+.date { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 1.55rem; line-height: 1.15; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; border-radius: 8px; }
+.date svg { color: var(--dim); margin-top: 3px; }
+.date input { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); opacity: 0; font-size: 16px; cursor: pointer; }
 .date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
-.date:focus-within { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 8px; }
-#status { font-size: 15px; line-height: 1.2; color: var(--soft); text-align: right; }
-#status.bad { color: var(--bad); }
+.date:active { opacity: .6; }
+#status { display: flex; align-items: center; gap: 7px; min-height: 1.35em; font-size: .82rem; letter-spacing: .005em; color: var(--dim); }
+#status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fill); }
+#status.saved::before { background: var(--good); }
+#status.bad { color: var(--amber); }
+#status.bad::before { background: var(--amber); }
 
+.card { background: var(--card); border-radius: 16px; box-shadow: inset 0 0 0 .5px var(--edge); }
 #rows { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-.row { flex: 1; display: flex; flex-direction: column; max-height: 128px; }
-.name { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px 5px; font-size: 16px; font-weight: 600; }
-.name small { font-size: 14px; font-weight: 400; color: var(--soft); }
-.opts { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; min-height: 54px; }
-.opts label { position: relative; display: grid; place-items: center; background: var(--track); border-radius: 12px; font-size: 16px; cursor: pointer; user-select: none; -webkit-user-select: none; }
-.opts input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.opts label:active { background: var(--line); }
-.opts label.carry { background: var(--carry); }
-.opts label:has(input:checked) { background: var(--on); color: var(--on-ink); font-weight: 600; }
-.opts label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
+.group { display: flex; flex-direction: column; max-height: calc(var(--n) * 122px); flex: var(--n) 1 auto; }
+.row { flex: 1; display: flex; flex-direction: column; padding: 8px 10px 10px; position: relative; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 12px; right: 0; height: 1px; background: var(--line); }
+.name { display: flex; justify-content: space-between; align-items: baseline; padding: 0 3px 5px; font-size: .94rem; line-height: 1.25; font-weight: 600; }
+.name small { font-size: .77rem; font-weight: 400; letter-spacing: .005em; color: var(--dim); }
 
-.sheet { max-width: 440px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 40px) 22px 40px; display: grid; gap: 18px; }
-.sheet h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
-.sheet ol { padding-left: 22px; display: grid; gap: 10px; }
-.sheet > p { color: var(--soft); }
-.sheet a { color: var(--on); }
-form { display: grid; gap: 8px; }
-form label { font-weight: 600; }
-form input { font: inherit; min-height: 52px; padding: 0 14px; color: var(--ink); background: var(--track); border: 1px solid var(--line); border-radius: 12px; width: 100%; }
-#key-error { color: var(--bad); font-size: 15px; }
-button { font: inherit; font-weight: 600; min-height: 52px; border: 0; border-radius: 12px; background: var(--on); color: var(--on-ink); cursor: pointer; }
+/* One track, one thumb that slides to the answer. White thumb: carried over. Blue: answered. */
+.opts { flex: 1; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); min-height: 46px; padding: 3px; background: var(--fill); border-radius: 12px; }
+.thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 4); border-radius: 9px; background: var(--go); opacity: 0; will-change: transform, opacity; box-shadow: 0 1px 3px rgb(0 0 0 / .16); transition: background-color .2s; pointer-events: none; }
+.carry .thumb { background: var(--pick); box-shadow: none; }
+.opts label { position: relative; display: grid; place-items: center; border-radius: 9px; font-size: min(.94rem, 4.7vw); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.opts label span { transition: transform .25s cubic-bezier(.2, .8, .2, 1), color .15s; }
+.opts input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opts label:has(input:checked) { color: #fff; font-weight: 600; }
+.opts label:active { background: var(--fill); }                       /* answers the finger at once, */
+.opts label:active span { transform: scale(.94); transition-duration: .08s; }
+.opts label:has(input:checked):active { background: none; }
+.opts label:has(input:focus-visible) { outline: 2px solid var(--act); outline-offset: 1px; }
+
+.sheet { max-width: 420px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 28px) 16px 40px; display: grid; gap: 14px; }
+.sheet h1 { font-size: 1.55rem; line-height: 1.15; letter-spacing: -.015em; padding: 0 4px; }
+.sheet > p { font-size: .88rem; color: var(--dim); padding: 0 4px; }
+.sheet a { color: var(--act); }
+.sheet ol { list-style: none; padding: 0; counter-reset: n; }
+.sheet li { position: relative; padding: 13px 14px 13px 46px; counter-increment: n; }
+.sheet li::before { content: counter(n); position: absolute; left: 14px; top: 13px; width: 22px; color: var(--dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sheet li + li::after { content: ""; position: absolute; top: 0; left: 46px; right: 0; height: 1px; background: var(--line); }
+form { padding: 12px; display: grid; gap: 10px; }
+form label { font-size: .94rem; font-weight: 600; padding: 0 3px; }
+form input { font: inherit; font-size: max(1rem, 16px); min-height: 48px; width: 100%; padding: 0 16px; color: var(--ink); background: var(--fill); border: 0; border-radius: 24px; }
+#key-error { color: var(--amber); font-size: .88rem; padding: 0 3px; }
+#key-error:empty { display: none; }
+button { font: inherit; font-weight: 600; min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--go); color: #fff; cursor: pointer; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+button:active { transform: scale(.97); transition-duration: .08s; }
 button:disabled { opacity: .6; }
-button.quiet { background: none; color: var(--on); }
-button:focus-visible, form input:focus-visible, a:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+button.quiet { background: var(--fill); color: var(--ink); }
+#back { position: relative; min-height: 34px; padding: 0 15px; font-size: .88rem; }
+#back::after { content: ""; position: absolute; inset: -6px; }       /* easier to hit than it looks */
+button:focus-visible, form input:focus-visible, a:focus-visible, .date:focus-within:has(:focus-visible) { outline: 2px solid var(--act); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .opts label span, button { transition: none; }
+  .opts label:active span, button:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --card: #fff; --pick: #fff; --glow: var(--bg); --shade: var(--bg); }
+  @media (prefers-color-scheme: dark) { :root { --card: #2c2c2e; --pick: #5c5c61; } }
+}
+@media (prefers-contrast: more) {
+  :root { --dim: var(--ink); --edge: var(--ink); --line: var(--dim); }
+}

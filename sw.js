@@ -1,6 +1,6 @@
 // Keeps the page on the phone so it opens at once, with or without signal.
 // Change VERSION whenever any file below changes, or phones keep the old copy.
-const VERSION = "wellness-1";
+const VERSION = "wellness-2";
 const FILES = ["./", "app.js", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 
 self.addEventListener("install", e => {

@@ -13,6 +13,7 @@ const ROWS = [
 const FIELDS = ROWS.map(r => r[0]);
 const NEW_DAY_HOUR = 4;       // before 4am still counts as the day before
 const LOOKBACK_DAYS = 60;     // how far back to look for the last injury answer
+const GROUPS = [["fatigue", "soreness", "stress", "mood", "motivation"], ["injury"]];  // injury carries over, so it sits apart
 const RETRY_MS = [4000, 15000, 60000];
 
 const $ = id => document.getElementById(id);
@@ -134,7 +135,49 @@ async function sendDay(date) {
 }
 
 // ---- screen ----
+// The widgets' spring: no bounce, and a new target keeps the speed it already has, so it can be redirected mid-slide.
+const RESPONSE = 0.34;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const thumbs = {};            // field -> {el, x, on, day}: x in answers from the left, on = 0 hidden to 1 shown
+let ticking = 0;
+const rest = v => ({ at: v, v: 0, to: v });
+
+function tick(now) {
+  const dt = Math.min((now - ticking) / 1000, 0.05), w = 2 * Math.PI / RESPONSE;
+  ticking = now;
+  let moving = false;
+  for (const t of Object.values(thumbs)) {
+    for (const s of [t.x, t.on]) {
+      const d = s.at - s.to, c = s.v + w * d, e = Math.exp(-w * dt);
+      s.at = s.to + (d + c * dt) * e;
+      s.v = (s.v - w * c * dt) * e;
+      if (Math.abs(s.at - s.to) < 0.001 && Math.abs(s.v) < 0.01) { s.at = s.to; s.v = 0; } else moving = true;
+    }
+    place(t);
+  }
+  if (moving) requestAnimationFrame(tick); else ticking = 0;
+}
+function place(t) {
+  t.el.style.transform = `translateX(${t.x.at * 100}%) scale(${0.86 + 0.14 * t.on.at})`;
+  t.el.style.opacity = t.on.at;
+}
+function slide(field, value) {
+  const t = thumbs[field];
+  // Another day's answers are not this one's moving: they are simply there. A first answer appears where you tapped.
+  if (t.day !== day || calm.matches) { t.day = day; t.on = rest(value ? 1 : 0); if (value) t.x = rest(value - 1); return place(t); }
+  if (value) { if (t.on.to === 0 && t.on.at < 0.05) t.x = rest(value - 1); else t.x.to = value - 1; }
+  t.on.to = value ? 1 : 0;
+  if (!ticking && (t.x.at !== t.x.to || t.on.at !== t.on.to)) { ticking = performance.now(); requestAnimationFrame(tick); }
+}
+
 function buildRows() {
+  const cards = GROUPS.map(fields => {
+    const card = document.createElement("div");
+    card.className = "group card";
+    card.style.setProperty("--n", fields.length);
+    $("rows").append(card);
+    return card;
+  });
   for (const [field, name, options] of ROWS) {
     const set = document.createElement("div");
     set.id = "row-" + field;
@@ -146,17 +189,23 @@ function buildRows() {
     head.append(name, document.createElement("small"));
     const opts = document.createElement("div");
     opts.className = "opts";
+    const thumb = document.createElement("i");
+    thumb.className = "thumb";
+    opts.append(thumb);
+    thumbs[field] = { el: thumb, x: rest(0), on: rest(0), day: "" };
     options.forEach((text, i) => {
       const label = document.createElement("label");
       const input = document.createElement("input");
       input.type = "radio"; input.name = field; input.value = i + 1;
       // click, not change, so tapping the already chosen answer still counts
       input.addEventListener("click", () => answer(field, i + 1));
-      label.append(input, text);
+      const words = document.createElement("span");
+      words.textContent = text;
+      label.append(input, words);
       opts.append(label);
     });
     set.append(head, opts);
-    $("rows").append(set);
+    cards[GROUPS.findIndex(g => g.includes(field))].append(set);
   }
 }
 
@@ -164,20 +213,24 @@ function render() {
   $("date-text").textContent = pretty(day);
   $("date").value = day;
   $("date").max = today;
+  $("back").hidden = day === today;
   const values = { ...known[day], ...queue[day]?.fields };
   const carry = values.injury ? null : lastInjury[day];
   for (const f of FIELDS) {
     document.querySelectorAll(`#row-${f} input`).forEach(input => {
       input.checked = values[f] === Number(input.value);
-      input.parentNode.classList.toggle("carry", f === "injury" && carry === Number(input.value));
     });
+    slide(f, values[f] || (f === "injury" && carry) || 0);
   }
+  $("row-injury").classList.toggle("carry", !!carry);
   document.querySelector("#row-injury small").textContent = carry ? "same as last time" : "";
 
   const pending = Object.keys(queue).length > 0;
   const s = $("status");
+  const saved = !trouble && !pending && known[day] && Object.keys(known[day]).length > 0;
   s.classList.toggle("bad", !!trouble);
-  s.textContent = trouble || (pending ? "Saving…" : !known[day] ? "Loading…" : Object.keys(known[day]).length ? "Saved ✓" : "");
+  s.classList.toggle("saved", !!saved);
+  s.textContent = trouble || (pending ? "Saving…" : !known[day] ? "Loading…" : saved ? "Saved" : "Tap how you feel");
 }
 
 async function open(date) {
@@ -217,6 +270,8 @@ $("key-form").addEventListener("submit", async e => {
   } finally { $("connect").disabled = false; }
 });
 $("use-here").addEventListener("click", () => askForKey());
+$("back").addEventListener("click", () => open(today));
+document.addEventListener("touchstart", () => {}, { passive: true });   // without this iOS shows no pressed state
 $("date").addEventListener("change", e => open(e.target.value && e.target.value <= today ? e.target.value : today));
 
 // iOS brings back yesterday's page as it was, so recheck the day each time it's shown.

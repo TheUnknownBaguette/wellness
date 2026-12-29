@@ -8,8 +8,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="description" content="One-tap wellness check for Intervals.icu">
-<meta name="theme-color" content="#eef2f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d1413" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e9e8e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,19 +23,22 @@
 
 <main id="check" hidden>
   <header>
+    <div>
     <label class="date">
       <span id="date-text"></span>
       <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <input id="date" type="date" aria-label="Day">
     </label>
     <p id="status" role="status"></p>
+    </div>
+    <button id="back" class="quiet" type="button" hidden>Today</button>
   </header>
   <div id="rows"></div>
 </main>
 
 <section id="install" class="sheet" hidden>
   <h1>Add this to your home screen</h1>
-  <ol>
+  <ol class="card">
     <li>Tap the Share button in Safari.</li>
     <li>Choose <b>Add to Home Screen</b>.</li>
     <li>Open Wellness from its new icon and paste your key there.</li>
@@ -47,7 +50,7 @@
 <section id="setup" class="sheet" hidden>
   <h1>Connect Intervals.icu</h1>
   <p>Paste your API key. It's near the bottom of your <a href="https://intervals.icu/settings" target="_blank" rel="noopener noreferrer">Intervals.icu settings</a>, under Developer Settings.</p>
-  <form id="key-form">
+  <form id="key-form" class="card">
     <label for="key">API key</label>
     <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
     <p id="key-error" role="alert"></p>
