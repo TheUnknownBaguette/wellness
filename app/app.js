@@ -207,7 +207,15 @@ function buildRows() {
   }
 }
 
+/** Whether today's six are all answered, sent or not. Remembered, so the app knows which page to open on before Intervals replies. */
+const answered = () => store.get("done", "") === logicalToday();
+function noteAnswered() {
+  const values = { ...known[today], ...queue[today]?.fields };
+  if (!answered() && FIELDS.every(f => values[f] || (f === "injury" && queue[today]?.carry))) store.set("done", today);
+}
+
 function render() {
+  noteAnswered();
   $("date-text").textContent = pretty(day);
   $("date").value = day;
   $("date").max = today;
@@ -284,6 +292,7 @@ function resume() {
   const now = logicalToday();
   const away = hiddenAt && Date.now() - hiddenAt > 5 * 60000;
   const next = now !== today || away ? now : day;
+  if (now !== today && hiddenAt && !answered()) go("check");   // a new day starts on Daily
   today = now;
   hiddenAt = 0;
   retries = 0;

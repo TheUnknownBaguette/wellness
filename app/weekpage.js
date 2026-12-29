@@ -117,8 +117,8 @@ function step(n) {
   drawWeek();
   if (raw && (now - first) / 7 >= raw.weeks) loadWeek(raw.weeks + SPAN);
 }
-/** Planning is for the weekend; other days open on the review. */
-const home = () => (Week.wd(calendarToday()) >= 5 ? "plan" : "week");
+/** Daily until today's answers are in. After that, planning is for the weekend and other days open on the review. */
+const home = () => (!answered() ? "check" : Week.wd(calendarToday()) >= 5 ? "plan" : "week");
 for (const t of PAGES) $("tab-" + t).addEventListener("click", () => go(t));
 $("week-back").addEventListener("click", () => step(-1));
 $("week-next").addEventListener("click", () => step(1));

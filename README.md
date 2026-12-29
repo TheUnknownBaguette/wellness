@@ -10,6 +10,8 @@ A one-screen daily wellness check for [Intervals.icu](https://intervals.icu), ma
 - Injury carries over from your last answer. It's saved with your first tap of the day unless the day already has one.
 - With no signal, answers wait on the phone and send the next time the page is open online.
 
+The app opens on Daily until all six are answered for the day, then on Plan at weekends and Review otherwise.
+
 **Review** shows the week's rides, recovery against your usual range, Intervals' fatigue check and the fitness line. It only reads. The last good answer is kept on the phone, so it opens without signal. Sign out (at the bottom) clears everything saved on the phone.
 
 **Plan** shows a week day by day with the forecast (Open-Meteo). Mark busy days, move, swap or drop rides, or ask for a suggestion made by fixed rules. Changes stay on the phone until you save them. Saving can only move a workout within its week, set indoor or outdoor, or drop it; a full copy is kept first so it can be undone.
