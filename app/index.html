@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wellness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="description" content="One-tap wellness check for Intervals.icu">
+<meta name="theme-color" content="#e9e8e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wellness">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="check" hidden>
+  <header>
+    <div>
+    <label class="date">
+      <span id="date-text"></span>
+      <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <input id="date" type="date" aria-label="Day">
+    </label>
+    <p id="status" role="status"></p>
+    </div>
+    <button id="back" class="quiet" type="button" hidden>Today</button>
+  </header>
+  <div id="rows"></div>
+</main>
+
+<main id="week" hidden>
+  <header>
+    <div>
+      <h1 id="week-title"></h1>
+      <p id="week-sub" role="status"></p>
+    </div>
+    <div class="arrows">
+      <button id="week-back" type="button" aria-label="Earlier week"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="week-next" type="button" aria-label="Later week"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </header>
+  <p id="week-says"></p>
+  <div id="week-cards"></div>
+  <div class="foot">
+    <button id="refresh" class="quiet" type="button">Refresh</button>
+    <button id="sign-out" class="quiet" type="button">Sign out</button>
+  </div>
+</main>
+
+<main id="plan" hidden>
+  <header>
+    <div>
+      <h1 id="plan-title"></h1>
+      <p id="plan-sub" role="status"></p>
+    </div>
+    <div class="arrows">
+      <button id="plan-back" type="button" aria-label="Earlier week"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="plan-next" type="button" aria-label="Later week"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </header>
+  <div id="plan-cards"></div>
+  <div class="foot">
+    <button id="plan-refresh" class="quiet" type="button">Refresh</button>
+  </div>
+</main>
+
+<nav id="tabs" aria-label="Pages" hidden>
+  <button id="tab-plan" type="button">Plan</button>
+  <button id="tab-week" type="button">Review</button>
+  <button id="tab-check" type="button">Daily</button>
+</nav>
+
+<section id="install" class="sheet" hidden>
+  <h1>Add this to your home screen</h1>
+  <ol class="card">
+    <li>Tap the Share button in Safari.</li>
+    <li>Choose <b>Add to Home Screen</b>.</li>
+    <li>Open Wellness from its new icon and sign in there.</li>
+  </ol>
+  <p>Do this before signing in. The home screen app keeps its own storage, so signing in here won't carry over.</p>
+  <button id="use-here" class="quiet" type="button">Use it in the browser instead</button>
+</section>
+
+<section id="setup" class="sheet" hidden>
+  <h1>Sign in</h1>
+  <form id="key-form" class="card">
+    <label for="passcode">Passcode</label>
+    <input id="passcode" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    <p id="key-error" role="alert"></p>
+    <button id="connect" type="submit">Sign in</button>
+  </form>
+  <p>You stay signed in on this device for 90 days.</p>
+</section>
+
+<noscript>This page needs JavaScript.</noscript>
+<script src="app.js"></script>
+<script src="week.js"></script>
+<script src="weekpage.js"></script>
+<script src="plan.js"></script>
+<script src="planpage.js"></script>
+</body>
+</html>

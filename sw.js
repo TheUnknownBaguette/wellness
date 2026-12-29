@@ -1,22 +1,8 @@
-// Keeps the page on the phone so it opens at once, with or without signal.
-// Change VERSION whenever any file below changes, or phones keep the old copy.
-const VERSION = "wellness-4";
-const FILES = ["./", "app.js", "week.js", "weekpage.js", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
-
-self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION)
-    .then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" }))))
-    .then(() => self.skipWaiting()));
-});
-self.addEventListener("activate", e => {
-  // Other pages on this github.io address share the cache list: only touch our own.
-  e.waitUntil(caches.keys()
-    .then(names => Promise.all(names.filter(n => n.startsWith("wellness-") && n !== VERSION).map(n => caches.delete(n))))
-    .then(() => self.clients.claim()));
-});
-self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(VERSION)
-    .then(c => c.match(e.request, { ignoreSearch: true }))
-    .then(hit => hit || fetch(e.request)));
-});
+// Replaces the old page's worker: empties its copy, removes itself, and shows the page that says it has moved.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", e => e.waitUntil((async () => {
+  for (const n of await caches.keys()) if (n.startsWith("wellness-")) await caches.delete(n);
+  await self.clients.claim();
+  await self.registration.unregister();
+  for (const c of await self.clients.matchAll({ type: "window" })) await c.navigate(c.url).catch(() => {});
+})()));

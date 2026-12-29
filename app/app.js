@@ -1,5 +1,5 @@
 "use strict";
-const API = "https://intervals.icu/api/v1/athlete/0/wellness";
+// Talks only to its own small server, which holds the Intervals key and checks the sign-in cookie. No key ever comes here.
 
 // Buttons run left to right as Intervals' values 1 to 4. Motivation is 1 = extreme, 4 = low.
 const ROWS = [
@@ -12,7 +12,6 @@ const ROWS = [
 ];
 const FIELDS = ROWS.map(r => r[0]);
 const NEW_DAY_HOUR = 4;       // before 4am still counts as the day before
-const LOOKBACK_DAYS = 60;     // how far back to look for the last injury answer
 const GROUPS = [["fatigue", "soreness", "stress", "mood", "motivation"], ["injury"]];  // injury carries over, so it sits apart
 const RETRY_MS = [4000, 15000, 60000];
 
@@ -22,7 +21,7 @@ const store = {
   set(k, v) { localStorage.setItem("wellness-" + k, JSON.stringify(v)); },
 };
 
-let key = store.get("key", "");
+let signedIn = store.get("in", false);
 // Answers not yet confirmed by Intervals: {date: {fields: {fatigue: 2}, carry: true}}.
 // carry = fill in injury from last time, once we know the day has none.
 let queue = store.get("queue", {});
@@ -54,21 +53,19 @@ function pretty(date) {
 
 // ---- Intervals ----
 const NOT_KEPT = "not kept";  // Intervals said yes but the value didn't change
-class ApiError extends Error { constructor(status) { super("HTTP " + status); this.status = status; } }
+class ApiError extends Error { constructor(status, why) { super("HTTP " + status); this.status = status; this.why = why; } }
 
-async function call(url, options = {}, useKey = key) {
-  const headers = { Authorization: "Basic " + btoa("API_KEY:" + useKey) };
-  if (options.body) headers["Content-Type"] = "application/json";
-  const r = await fetch(url, { ...options, headers, credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new ApiError(r.status);
+async function call(path, method = "GET", body, wait = 15000) {
+  const r = await fetch("/api/" + path, { method, ...(body ? { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } } : {}), credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(wait) });
+  if (!r.ok) throw new ApiError(r.status, (await r.json().catch(() => ({}))).why);
   return r.json();
 }
 
 const pick = rec => Object.fromEntries(FIELDS.filter(f => rec && rec[f] >= 1).map(f => [f, rec[f]]));
 
-async function read(date, useKey) {
+async function read(date) {
   const before = writes[date] || 0;
-  const list = await call(`${API}?oldest=${shift(date, -LOOKBACK_DAYS)}&newest=${date}`, {}, useKey);
+  const list = await call("day?date=" + date);
   const days = list.filter(r => r.id <= date).sort((a, b) => (a.id < b.id ? -1 : 1));
   const past = days.filter(r => r.id < date && r.injury >= 1);
   lastInjury[date] = past.length ? past[past.length - 1].injury : null;
@@ -88,7 +85,7 @@ function answer(field, value) {
 }
 
 async function send() {
-  if (sending || !key) return;
+  if (sending || !signedIn) return;
   clearTimeout(retryTimer);
   sending = true;
   try {
@@ -100,7 +97,7 @@ async function send() {
     retries = 0;
     trouble = "";
   } catch (e) {
-    if (e.status === 401 || e.status === 403) { askForKey("Intervals didn't accept your key. Paste it again. Your answers are still here."); }
+    if (e.status === 401) { askForKey("Please sign in again. Your answers are still here."); }
     else {
       trouble = e.status === NOT_KEPT ? "Intervals didn't keep that. Try again later." : e.status ? "Intervals isn't answering. Will retry." : "No connection. Kept on this phone.";
       if (!document.hidden && e.status !== NOT_KEPT) retryTimer = setTimeout(send, RETRY_MS[Math.min(retries++, RETRY_MS.length - 1)]);
@@ -123,7 +120,7 @@ async function sendDay(date) {
   }
   const sent = { ...q.fields };
   writes[date] = (writes[date] || 0) + 1;
-  let got = await call(`${API}/${date}`, { method: "PUT", body: JSON.stringify(sent) });
+  let got = await call("day", "PUT", { date, fields: sent });
   writes[date]++;
   known[date] = pick(got);
   if (Object.keys(sent).some(f => known[date][f] !== sent[f])) await read(date);
@@ -238,40 +235,41 @@ async function open(date) {
   day = date;
   if (!Object.keys(queue).length) trouble = "";
   render();
-  if (!key) return;
+  if (!signedIn) return;
   send();
   try { await read(date); }
   catch (e) {
-    if (e.status === 401 || e.status === 403) return askForKey("Intervals didn't accept your key. Paste it again.");
+    if (e.status === 401) return askForKey("Please sign in again.");
     if (day === date && !trouble) trouble = e.status ? "Intervals isn't answering." : "No connection.";
   }
   if (day === date) render();
 }
 
+const PAGES = ["plan", "week", "check"];
 function show(id) {
-  for (const s of ["check", "week", "install", "setup"]) $(s).hidden = s !== id;
-  $("tabs").hidden = id !== "check" && id !== "week";
-  for (const t of ["check", "week"]) if (t === id) $("tab-" + t).setAttribute("aria-current", "page"); else $("tab-" + t).removeAttribute("aria-current");
+  for (const s of ["check", "week", "plan", "install", "setup"]) $(s).hidden = s !== id;
+  $("tabs").hidden = !PAGES.includes(id);
+  for (const t of PAGES) if (t === id) $("tab-" + t).setAttribute("aria-current", "page"); else $("tab-" + t).removeAttribute("aria-current");
 }
 function askForKey(message) { $("key-error").textContent = message || ""; show("setup"); }
 
 $("key-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const typed = $("key").value.trim();
+  const typed = $("passcode").value.trim();
   if (!typed) return;
   $("connect").disabled = true;
   $("key-error").textContent = "";
   try {
-    if (/[^\x21-\x7e]/.test(typed)) throw new ApiError(401);
-    await read(day, typed);
-    key = typed;
-    store.set("key", key);
-    $("key").value = "";
-    go("check");
+    await call("sign-in", "POST", { passcode: typed });
+    signedIn = true;
+    store.set("in", true);
+    localStorage.removeItem("wellness-out");
+    $("passcode").value = "";
+    go(home());
     open(day);
   } catch (err) {
-    $("key-error").textContent = err.status === 401 || err.status === 403 ? "Intervals didn't accept that key. Check you copied all of it."
-      : err.status ? "Intervals isn't answering. Try again in a minute." : "No connection. Try again when you're online.";
+    $("key-error").textContent = err.status === 401 ? "That's not the passcode. Check you copied all of it."
+      : err.status === 429 ? "Too many tries. Wait 15 minutes." : err.status === 503 ? "The server isn't set up yet." : err.status ? "Something went wrong. Try again in a minute." : "No connection. Try again when you're online.";
   } finally { $("connect").disabled = false; }
 });
 $("use-here").addEventListener("click", () => askForKey());
@@ -282,7 +280,7 @@ $("date").addEventListener("change", e => open(e.target.value && e.target.value 
 // iOS brings back yesterday's page as it was, so recheck the day each time it's shown.
 function resume() {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (!key) return;
+  if (!signedIn) return;
   const now = logicalToday();
   const away = hiddenAt && Date.now() - hiddenAt > 5 * 60000;
   const next = now !== today || away ? now : day;
@@ -298,8 +296,12 @@ setInterval(() => { if (!document.hidden && logicalToday() !== today) resume(); 
 
 buildRows();
 render();
-if (key) { show("check"); open(day); }
+if (signedIn) open(day);                       // planpage.js picks the page to open on
 else if (navigator.standalone === false) show("install");   // iPhone Safari, not yet on the home screen
 else show("setup");
+// Signed out without signal: tell the server now, so the old cookie stops working.
+const finishSignOut = () => { if (store.get("out", false) && !signedIn) call("sign-out", "POST", {}).then(() => localStorage.removeItem("wellness-out")).catch(() => {}); };
+finishSignOut();
+window.addEventListener("online", finishSignOut);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});

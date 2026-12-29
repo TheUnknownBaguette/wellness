@@ -1,6 +1,6 @@
 // Rules of the Weekly page, on made-up data. Run: node tests/week.test.js
 "use strict";
-const assert = require("assert"), Week = require("../week.js");
+const assert = require("assert"), Week = require("../app/week.js");
 const TODAY = Week.num("2027-01-28"), MON = Week.monday(TODAY);           // a Thursday; its Monday is Jan 25
 const d = n => Week.iso(TODAY + n);
 /** 42 nights around 80 and 50, then this week's. */
@@ -9,6 +9,7 @@ const nights = (hrv = 80, rhr = 50, n = 7, before = 42, end = 0) => Array.from({
 const ride = (id, at, more = {}) => ({ id, type: "Ride", source: "GARMIN_CONNECT", start_date_local: at, moving_time: 3600, elapsed_time: 3700, name: "Tempo", icu_average_watts: 180, icu_training_load: 60, ...more });
 const event = (category, a, b, more = {}) => ({ id: category + a, category, start_date_local: a + "T00:00:00", end_date_local: b && b + "T00:00:00", ...more });
 const see = (raw, first = MON, today = TODAY) => Week.view({ wellness: [], activities: [], events: [], ...raw }, first, today);
+const coming = raw => Week.ahead(raw.events || [], Week.monday(TODAY) + 7, TODAY);                    // what Plan shows about next week
 const tests = {
   "a ride with two copies counts once, with the Edge's numbers and the real name"() {
     const v = see({ activities: [ride("a", d(-1) + "T11:01:00", { source: "OAUTH_CLIENT", type: "VirtualRide", name: "MyWhoosh - Hill Reps 2", icu_average_watts: 200, icu_training_load: 80, moving_time: 3700 }), ride("b", d(-1) + "T10:59:00", { name: "Indoor Cycling" })] });
@@ -20,7 +21,7 @@ const tests = {
     assert.strictEqual(see({ activities: [ride("a", d(-1) + "T08:00:00", { source: "STRAVA" }), ride("b", d(-1) + "T08:00:00", { _note: "x" }), ride("c", d(-1) + "T08:00:00", { type: "Run" })] }).rides.length, 0);
   },
   "names the watch made up"() {
-    for (const [x, y, want] of [["Mokena Road Cycling", "MyWhoosh - Tempo", "Tempo"], ["Morning Ride", "", "Morning Ride"], ["Ride to school", "Evening Ride", "Ride to school"], ["My Own Title", "Other Title", "My Own Title"], ["Indoor Cycling", "Virtual Ride", "Indoor Cycling"], ["Lunch Ride", "MyWhoosh \u2013 Hills", "Hills"]])
+    for (const [x, y, want] of [["Springfield Road Cycling", "MyWhoosh - Tempo", "Tempo"], ["Morning Ride", "", "Morning Ride"], ["Ride to school", "Evening Ride", "Ride to school"], ["My Own Title", "Other Title", "My Own Title"], ["Indoor Cycling", "Virtual Ride", "Indoor Cycling"], ["Lunch Ride", "MyWhoosh \u2013 Hills", "Hills"]])
       assert.strictEqual(Week.rides([ride("1", "2027-01-27T10:00:00", { name: x }), ride("2", "2027-01-27T10:00:00", { name: y, source: "OAUTH_CLIENT" })])[0].name, want);
   },
   "late rides stay on their own day, and weeks run Monday to Sunday"() {
@@ -51,17 +52,17 @@ const tests = {
   "a holiday week hides the target, the plan, load and the chart"() {
     const raw = { wellness: nights().map(w => ({ ...w, ctl: 40 })), activities: [ride("a", d(-1) + "T08:00:00", { submax_fatigue_test: { type: "POWER", status: "GREEN" } })],
       events: [event("HOLIDAY", d(-3), d(4)), event("TARGET", d(-3), d(-2), { time_target: 25200, type: "Ride" }), event("WORKOUT", d(5), null, { name: "Secret plan" })] };
-    const v = see(raw); assert.deepStrictEqual([v.off, v.target, v.next, v.fitness, v.check, v.rides[0].detail], [true, "", null, null, null, "1 h, 180 W"]); assert.ok(!JSON.stringify(v).includes("Secret"));
-    const n = see({ ...raw, events: [event("HOLIDAY", d(4), d(11)), event("WORKOUT", d(5), null, { name: "Secret plan" }), event("TARGET", d(4), d(5), { time_target: 25200 })] }).next;
+    const v = see(raw); assert.deepStrictEqual([v.off, v.target, v.next ?? null, v.fitness, v.check, v.rides[0].detail], [true, "", null, null, null, "1 h, 180 W"]); assert.ok(!JSON.stringify(v).includes("Secret"));
+    const n = coming({ ...raw, events: [event("HOLIDAY", d(4), d(11)), event("WORKOUT", d(5), null, { name: "Secret plan" }), event("TARGET", d(4), d(5), { time_target: 25200 })] });
     assert.deepStrictEqual([n.off, n.target, n.workouts], [true, "", []]);                                          // away next week
     assert.strictEqual(see({ events: [event("HOLIDAY", d(1), d(4))] }).off, false);                                 // not away yet
     assert.strictEqual(see({ events: [event("HOLIDAY", d(-10), d(-7))] }, MON - 7).off, false);                     // home for most of it
   },
   "a week with no rides"() { assert.strictEqual(see({ wellness: nights() }).sentence, "No rides yet this week. Recovery looks normal for you."); assert.ok(see({}, MON - 7).sentence.startsWith("No rides that week.")); assert.strictEqual(see({}).hours, "0"); },
-  "a week with no plan"() { const n = see({}).next; assert.deepStrictEqual(n, { off: false, target: "", phase: "", workouts: [], race: null }); assert.strictEqual(see({}).target, ""); },
+  "a week with no plan"() { const n = coming({}); assert.deepStrictEqual(n, { off: false, target: "", phase: "", workouts: [], race: null }); assert.strictEqual(see({}).target, ""); },
   "next week"() {
-    const n = see({ events: [event("TARGET", d(4), d(5), { time_target: 27000, type: "Ride" }), event("TARGET", d(4), d(5), { time_target: 3600, type: "Run" }), event("WORKOUT", d(6), null, { name: "Long", moving_time: 9000, indoor: false }), event("WORKOUT", d(5), null, { name: "Sweet spot", moving_time: 4500, indoor: true }), event("WORKOUT", d(9), null, { name: "Gym" }),
-      event("WORKOUT", d(12), null, { name: "Too far" }), event("PLAN", d(-20), d(10), { name: "Base: easy hours" }), event("RACE_A", d(72), null, { name: "Road Race (date TBC)" }), event("RACE_B", d(-9), null, { name: "Over" })] }).next;
+    const n = coming({ events: [event("TARGET", d(4), d(5), { time_target: 27000, type: "Ride" }), event("TARGET", d(4), d(5), { time_target: 3600, type: "Run" }), event("WORKOUT", d(6), null, { name: "Long", moving_time: 9000, indoor: false }), event("WORKOUT", d(5), null, { name: "Sweet spot", moving_time: 4500, indoor: true }), event("WORKOUT", d(9), null, { name: "Gym" }),
+      event("WORKOUT", d(12), null, { name: "Too far" }), event("PLAN", d(-20), d(10), { name: "Base: easy hours" }), event("RACE_A", d(72), null, { name: "Road Race (date TBC)" }), event("RACE_B", d(-9), null, { name: "Over" })] });
     assert.deepStrictEqual(n, { off: false, target: "7.5 h", phase: "Base: easy hours", race: { name: "Road Race (date TBC)", when: "Apr 10, 10 weeks to go" },
       workouts: [{ day: "Tue 2", name: "Sweet spot", detail: "1 h 15 min, indoors" }, { day: "Wed 3", name: "Long", detail: "2 h 30 min, outdoors" }, { day: "Sat 6", name: "Gym", detail: "" }] });
   },

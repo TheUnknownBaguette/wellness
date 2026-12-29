@@ -1,12 +1,6 @@
 "use strict";
 // The Weekly page: gets the rows, keeps the last good ones on the phone, draws what week.js says. Only ever reads from Intervals.
-const ROOT = API.replace(/\/wellness$/, "");
 const FRESH_MS = 15 * 60000, SPAN = 12;                  // weeks fetched at a time
-const FIELDS_OF = {
-  activities: "id,name,type,source,start_date_local,moving_time,elapsed_time,icu_average_watts,icu_training_load,submax_fatigue_test,_note",
-  wellness: "id,hrv,hrvSDNN,restingHR,tempRestingHR,sleepSecs,ctl,soreness,fatigue,injury",
-  events: "id,category,name,type,start_date_local,end_date_local,moving_time,time_target,indoor",
-};
 let raw = store.get("week", null);                       // {at, weeks, wellness, activities, events}
 let first = null, busy = 0, stale = false, weekNote = "", tab = "check";
 const calendarToday = () => Week.num(iso(new Date()));
@@ -15,20 +9,19 @@ function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls)
 const card = (name, ...kids) => { const h = el("h2", "", name), c = el("section", "card box", h, ...kids); return c; };
 
 async function loadWeek(weeks = raw?.weeks || SPAN) {
-  if (!key) return;
-  const run = ++busy, today = calendarToday(), from = Week.monday(today) - 7 * weeks, day = n => Week.iso(n);
-  const ask = (what, a, b) => call(`${ROOT}/${what}?oldest=${day(a)}&newest=${day(b)}&fields=${FIELDS_OF[what]}`);
+  if (!signedIn) return;
+  const run = ++busy, today = calendarToday();
   weekNote = "Updating"; drawWeek();
   try {
-    // the calendar from further back: a phase or holiday that began earlier may still be on
-    const [wellness, activities, events] = await Promise.all([ask("wellness", from - 49, today + 190), ask("activities", from, today), ask("events", from - 90, today + 190)]);
+    const { wellness, activities, events, notes, about, last } = await call(`week?today=${Week.iso(today)}&weeks=${weeks}`);
     if (run !== busy) return;                            // signed out, or asked again since
-    raw = { at: Date.now(), weeks, wellness, activities, events };
+    raw = { at: Date.now(), weeks, wellness, activities, events, notes, about, last };
+    if (tab === "plan") loadSky();                        // now it knows where you ride
     stale = false; weekNote = "";
     try { store.set("week", raw); } catch { /* no room to keep it: it still shows now */ }
   } catch (e) {
     if (run !== busy) return;
-    if (e.status === 401 || e.status === 403) return askForKey("Intervals didn't accept your key. Paste it again.");
+    if (e.status === 401) return askForKey("Please sign in again.");
     weekNote = e.status ? "Intervals isn't answering" : "offline";
   }
   drawWeek();
@@ -41,6 +34,7 @@ function openWeek() {
 }
 
 function drawWeek() {
+  if (tab === "plan") return drawPlan();
   if (tab !== "week") return;
   const today = calendarToday(), now = Week.monday(today), box = $("week-cards");
   first = Math.min(first ?? now, now);
@@ -56,7 +50,7 @@ function drawWeek() {
   $("week-title").textContent = v.title;
   $("week-sub").textContent = `${v.range}, ${weekNote === "Updating" ? "updating" : said + (weekNote ? ", " + weekNote : "")}`;
   $("week-says").textContent = v.sentence;
-  box.replaceChildren(...[ridesCard(v), recoveryCard(v.recovery), v.check && checkCard(v.check), v.next && nextCard(v.next), v.fitness && fitnessCard(v.fitness)].filter(Boolean));
+  box.replaceChildren(...[ridesCard(v), recoveryCard(v.recovery), v.check && checkCard(v.check), v.fitness && fitnessCard(v.fitness)].filter(Boolean));
   if (v.fitness) drawChart(v.fitness);
 }
 
@@ -73,13 +67,6 @@ function recoveryCard(r) {
     r.logged.length ? el("dl", "", ...r.logged.flatMap(l => [el("dt", "", l.name), el("dd", "", l.text)])) : null);
 }
 const checkCard = c => card("Fatigue check", el("p", "head", dot(c.level), c.word), el("p", "dim", `Intervals' verdict, ${c.date}`));
-function nextCard(n) {
-  const facts = [n.phase, n.race ? `${n.race.name}: ${n.race.when}` : ""].filter(Boolean);
-  return card("Next week", n.off ? el("p", "head", "On a break") : n.target ? el("p", "big", el("span", "", n.target.replace(" h", "")), el("small", "", "hours")) : null,
-    ...n.workouts.map(w => row(w.day, w.name, w.detail)), !n.off && !n.target && !n.workouts.length ? el("p", "dim", "Nothing planned yet") : null,
-    facts.length ? el("div", "facts", ...facts.map(f => el("p", "", f))) : null);
-}
-
 // ---- the fitness line ----
 const FAR = "The dashed line assumes every planned ride. Races count as zero until they have a load.";
 function fitnessCard(f) {
@@ -121,7 +108,7 @@ function drawChart(f) {
 function go(to) {
   tab = to;
   show(to);
-  if (to === "week") { first = Week.monday(calendarToday()); openWeek(); } else render();
+  if (to === "plan") { planFirst = null; picked = null; reviewing = false; openPlan(); } else if (to === "week") { first = Week.monday(calendarToday()); openWeek(); } else render();
   scrollTo(0, 0);
 }
 function step(n) {
@@ -130,25 +117,28 @@ function step(n) {
   drawWeek();
   if (raw && (now - first) / 7 >= raw.weeks) loadWeek(raw.weeks + SPAN);
 }
-for (const t of ["check", "week"]) $("tab-" + t).addEventListener("click", () => go(t));
+/** Planning is for the weekend; other days open on the review. */
+const home = () => (Week.wd(calendarToday()) >= 5 ? "plan" : "week");
+for (const t of PAGES) $("tab-" + t).addEventListener("click", () => go(t));
 $("week-back").addEventListener("click", () => step(-1));
 $("week-next").addEventListener("click", () => step(1));
 $("refresh").addEventListener("click", () => loadWeek());
 document.addEventListener("wellness-saved", () => { stale = true; });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && tab === "week" && !$("week").hidden) { if (first === null || Week.monday(calendarToday()) - first === 7 && raw && raw.at < Date.now() - 5 * 60000) first = Week.monday(calendarToday()); openWeek(); } });
-window.addEventListener("online", () => { if (tab === "week" && key) loadWeek(); });
+window.addEventListener("online", () => { if (tab !== "check" && signedIn) loadWeek(); });
 let width = innerWidth;
 window.addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; drawWeek(); } });
 
 // Signing out empties the phone. It takes a second tap, and says so if answers would be lost.
 let armed = 0;
-$("sign-out").addEventListener("click", () => {
+$("sign-out").addEventListener("click", async () => {
   if (!armed) {
     $("sign-out").textContent = Object.keys(queue).length ? "Some answers aren't sent yet. Sign out anyway?" : "Tap again to sign out";
     armed = setTimeout(() => { armed = 0; $("sign-out").textContent = "Sign out"; }, 5000);
     return;
   }
-  busy++; key = ""; queue = {}; raw = null;
+  busy++; signedIn = false; queue = {}; raw = null;
   for (const k of Object.keys(localStorage)) if (k.startsWith("wellness-")) localStorage.removeItem(k);
+  try { await call("sign-out", "POST", {}); } catch { store.set("out", true); }   // no signal: finished the next time it opens
   location.reload();
 });

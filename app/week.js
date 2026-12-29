@@ -57,7 +57,7 @@ const Week = (() => {
   }
   /** "MyWhoosh - Hill Reps 2" is Hill Reps 2. */
   const title = n => { n = n.trim(); const m = /^mywhoosh\s*[-\u2013]\s*(.+)$/i.exec(n); return m ? m[1].trim() : n; };
-  /** A name the watch or app made up: "Indoor Cycling", "Morning Ride", "Mokena Road Cycling". */
+  /** A name the watch or app made up: "Indoor Cycling", "Morning Ride", "Springfield Road Cycling". */
   const PLAIN = "morning lunch afternoon evening night early late midday indoor outdoor virtual road gravel mountain bike biking ride cycling workout activity mywhoosh zwift cyclocross trainer".split(" ");
   const generic = n => { const w = title(n).toLowerCase().split(/\s+/).filter(Boolean); return !w.length || ["cycling", "biking"].includes(w[w.length - 1]) || w.every(x => PLAIN.includes(x)); };
 
@@ -170,11 +170,9 @@ const Week = (() => {
       recovery: { word, level, signs: parts.map((p, i) => ({ name: ["HRV", "Resting HR", "Sleep"][i], value: p.now === null ? null : show[i](p.now), missing: p.now === null ? "not synced yet" : "",
         usual: i === 2 ? `goal ${SLEEP_GOAL}` : p.usual ? `usual ${show[i](p.usual[0])} to ${show[i](p.usual[1])}` : "learning your usual" })), logged: logged(raw.wellness, first, at) },
       check: off ? null : check(done),
-      // only from the current week: an older week's plan would read as a list of what wasn't done
-      next: current && !off ? ahead(raw.events, first + 7, today) : null,
       fitness: current && !off ? fitness(raw, all, today) : null,
     };
   }
-  return { view, rides, num, iso, monday, short, ago };
+  return { view, rides, num, iso, monday, short, ago, day, time, wd, dayName, isRide, marked, away, target, ahead, length, hours };
 })();
 if (typeof module !== "undefined") module.exports = Week;

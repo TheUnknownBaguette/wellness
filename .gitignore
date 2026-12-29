@@ -1,1 +1,5 @@
+.wrangler/
+.dev.vars*
+node_modules/
 __pycache__/
+personal.json
