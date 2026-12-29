@@ -38,6 +38,14 @@ const tests = {
     const club = (k, n) => work(k, n, 90, { start_date_local: d(k) + "T17:30:00" }), e = [club(2, "Wild Card WNR"), club(3, "IC Fast Ride"), work(6, "Z2 1h40", 100)];
     assert.deepStrictEqual(Plan.notes(see(e)), []); assert.deepStrictEqual(after([...e, work(1, "Threshold", 75)]).dropped, ["Threshold"]);
   },
+  "rides alone may move whatever their start time, others with a time never do"() {
+    const at = (k, n, t) => work(k, n, 60, { start_date_local: d(k) + `T${t}:00` });
+    for (const n of ["Endurance Z2: Outdoor 2h", "Sweet Spot 3x10", "Easy Spin + Openers", "Recovery: Z2 + Openers", "Long Ride + Tempo", "FTP Test: 20 min"]) assert.strictEqual(see([at(2, n, "10:00")]).items[0].fixed, "", n);
+    for (const n of ["IC Fast Ride (hold back)", "IC Social Ride + Openers", "Wild Card WNR", "IC FD Ride", "New Year Fun Ride", "Easy Group Spin", "Town to Town Tempo Pulls"]) assert.strictEqual(see([at(2, n, "10:00")]).items[0].fixed, "time", n);
+    const a = after([at(2, "Endurance Z2: Outdoor 2h", "12:00"), at(4, "New Year Fun Ride", "09:30")], [2, 4]);
+    assert.ok(!a.on.some(x => x.startsWith("Wed")) && a.on.includes("Fri New Year Fun Ride")); assert.strictEqual(a.notes.length, 1);
+    assert.strictEqual(a.week.items[0].start, 720);                                                                                         // it keeps its time
+  },
   "a trip never moves"() { const a = after([work(5, "Road trip day 1 (dates TBC)", 180), work(1, "Z2", 60)], [5]); assert.ok(a.on.some(x => x === "Sat Road trip day 1 (dates TBC)")); assert.strictEqual(a.notes.length, 1); },
   "a week with a race: the day before is easy or off"() {
     const e = [work(2, "Z2 1h", 60), work(4, "Threshold 3x10", 75), event("RACE_B", 5, "Rough one 100K")]; assert.deepStrictEqual(Plan.notes(see(e)), ["Hard ride the day before Rough one 100K"]);

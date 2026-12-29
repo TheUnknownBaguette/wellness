@@ -11,6 +11,9 @@ const Plan = (() => {
   const TIMES = Array(7).fill(660);                          // until then: 11 AM
   const WARMEST_NO = 35, WINDIEST_YES = 20, GUSTY = 30;
   const empty = () => ({ busy: [], moves: {}, indoor: {}, drop: [], hard: {}, base: {} });
+  // A ride on your own may move even if it has a start time: its name begins with the kind of ride. Anything else with a time stays put.
+  const ALONE = /^\s*(recovery|easy|endurance|z2|sweet spot|threshold|vo2|climbing|tempo|long ride|surges|ftp test)\b/i, TOGETHER = /club|group|social|fast ride|\bwnr\b/i;
+  const alone = name => ALONE.test(name || "") && !TOGETHER.test(name || "");
   const isHard = name => HARD.test(name || "") && !/hold back/i.test(name || "");
   const weekday = n => LONG_DAY[W.wd(n)];
   const wd3 = n => weekday(n).slice(0, 3);
@@ -24,7 +27,7 @@ const Plan = (() => {
       const id = String(e.id), was = W.day(e), clock = (W.time(e.start_date_local) / 60) % 1440, ride = W.isRide(e);
       return { id, name: e.name || "Workout", ride, was, day: draft.moves[id] ?? was, mins: Math.round((e.moving_time || e.time_target || 0) / 60), start: clock || null,
         hard: ride && (draft.hard[id] ?? isHard(e.name)), indoor: draft.indoor[id] ?? (typeof e.indoor === "boolean" ? e.indoor : null), wasIndoor: typeof e.indoor === "boolean" ? e.indoor : null,
-        fixed: (raw.about?.fixed || []).some(w => (e.name || "").toLowerCase().includes(w.toLowerCase())) ? "trip" : clock ? "time" : "", dropped: draft.drop.includes(id) };
+        fixed: (raw.about?.fixed || []).some(w => (e.name || "").toLowerCase().includes(w.toLowerCase())) ? "trip" : clock && !alone(e.name) ? "time" : "", dropped: draft.drop.includes(id) };
     }).filter(i => i.was >= today && !paired.has(i.id) && !(i.was === today && i.ride && ridden.has(today)) && !off(i.was));
     // the long ride: the one called that, or the longest easy one if it is long enough
     const easy = items.filter(i => i.ride && !i.dropped && !i.hard).sort((a, b) => b.mins - a.mins);
